@@ -1,0 +1,6 @@
+# Only the settings this project relies on; `supabase init` adds the rest.
+[functions.tick]
+verify_jwt = false # checks x-tick-secret or the user's JWT itself
+
+[functions.feed]
+verify_jwt = false # calendar apps cannot send a JWT; protected by a secret token
