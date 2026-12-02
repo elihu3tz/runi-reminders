@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ItemKind, NewItem } from '../data/types.ts';
-import { zonedToUtc } from '../../supabase/functions/_shared/core/ics.ts';
+import { zonedToUtc } from '../../core/ics.ts';
 import { TZ, addDays, dayKey } from '../time.ts';
 
 export function AddItemDialog({ onClose, onSave }: { onClose: () => void; onSave: (n: NewItem) => Promise<void> }) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Item } from '../data/types.ts';
 import type { AppActions } from '../App.tsx';
-import { KIND_LABEL, formatTime, formatWhen } from '../../supabase/functions/_shared/core/format.ts';
+import { KIND_LABEL, formatTime, formatWhen } from '../../core/format.ts';
 import { TZ, addDays, atLocal, countdown } from '../time.ts';
 import { Icon } from './Icon.tsx';
 

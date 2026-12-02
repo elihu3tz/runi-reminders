@@ -1,0 +1,24 @@
+# Where data comes from. Secrets (links, tokens) are NOT written here:
+# each source names a GitHub Secret (Settings -> Secrets and variables -> Actions).
+# A source whose secret is missing is skipped and reported in the run summary.
+- id: yedion
+  kind: yedion
+  label: ידיעון · מערכת שעות
+  secret: YEDION_ICS_URL
+
+- id: moodle
+  kind: moodle-ics
+  label: Moodle · הגשות
+  secret: MOODLE_ICS_URL
+
+- id: moodle-api
+  kind: moodle-api
+  label: Moodle · API
+  secret: MOODLE_TOKEN
+  enabled: false
+
+- id: piazza
+  kind: piazza
+  label: Piazza
+  secret: PIAZZA_PASSWORD
+  enabled: false

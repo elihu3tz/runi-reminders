@@ -1,4 +1,4 @@
-import { DEFAULT_TZ, startOfLocalDay, wallClock, zonedToUtc } from '../supabase/functions/_shared/core/ics.ts';
+import { DEFAULT_TZ, startOfLocalDay, wallClock, zonedToUtc } from '../core/ics.ts';
 
 export const TZ = DEFAULT_TZ;
 export const DAY = 86_400_000;

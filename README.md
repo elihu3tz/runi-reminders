@@ -1,125 +1,58 @@
 # תזכורות רייכמן
 
-אפליקציית PWA שמרכזת את **מערכת השעות מהידיעון** ואת **ההגשות מ-Moodle**, ושולחת תזכורות לאייפון ולמחשב:
+אפליקציית לימודים אישית שמרכזת את **מערכת השעות מהידיעון**, את **ההגשות מ-Moodle**, ובהמשך גם את Piazza, יומן Google ו-Colab. היא שולחת תזכורות לאייפון ולמחשב.
 
-- תזכורות לפני הגשות ומבחנים, בזמנים שבוחרים (למשל 3 ימים, יום ו-3 שעות לפני).
-- התראה על **שינויים**: שיעור שבוטל, שינוי חדר או שעה, מטלה או מבחן חדשים.
-- סיכום בוקר: מה יש היום ומה מגיע השבוע.
-- דחיית תזכורת וסימון "בוצע".
-- קישור ICS אחד שמאחד הכול, ל-Outlook, ל-Google או ליומן האייפון.
-- מותאמת לטלפון ולמחשב: באייפון סרגל טאבים למטה, ובמחשב תפריט צד ותצוגה שבועית ליד הרשימה.
+- תזכורות לפני הגשות ומבחנים, וסיכום בוקר.
+- התראה על **שינויים**: שיעור שבוטל, חדר או שעה חדשים, מטלה חדשה.
+- כל מטלה חדשה מקבלת **תיקייה משלה** (`courses/<קורס>/<מטלה>/`) לשמירת הפתרון.
+- אפליקציה (PWA) לאייפון, ל-Windows ול-Debian.
 
-## ניסיון מהיר: מצב הדגמה
+איך זה בנוי: [ARCHITECTURE.md](ARCHITECTURE.md). בקצרה, GitHub Actions הוא השרת, והנתונים נשמרים בענף `data`.
 
-בלי שום הגדרה, האפליקציה רצה עם נתונים לדוגמה:
+## הפעלה
 
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm test         # בדיקות הליבה
-```
+### 1. הקישורים (פעם אחת)
+ב-GitHub: **Settings → Secrets and variables → Actions → New repository secret**
 
-## איך זה בנוי
+| שם | ערך |
+|---|---|
+| `YEDION_ICS_URL` | הקישור שהידיעון נותן לסנכרון המערכת עם יומן Google |
+| `MOODLE_ICS_URL` | ב-Moodle: יומן ← ייצוא יומן ← כל האירועים + "ימים אחרונים ובאים" ← קבלת כתובת יומן |
 
-```
-אייפון / Windows (PWA)  ──►  Supabase
-   ▲ Web Push                 • Postgres + RLS: מקורות, פריטים, הגדרות
-   │                          • tick: רץ כל 5 דקות (pg_cron). מסנכרן מקורות כל 15 דקות,
-   │                            מזהה שינויים ושולח התראות
-   └──────────────────────────• feed: קישור ICS אישי ליומן
-                                   │
-                    ידיעון (ICS) ──┤
-                    Moodle (ICS) ──┘
-```
+אפשר להתחיל עם אחד מהם. מקור שאין לו secret מדולג, וזה מוצג בסיכום הריצה.
 
-- `supabase/functions/_shared/core/` היא הליבה, ב-TypeScript נקי שרץ גם בדפדפן וגם ב-Deno:
-  קריאת ICS (כולל חזרות שבועיות, שעון קיץ, ביטולים והזזות), סיווג פריטים, זיהוי שינויים, חישוב תזכורות ובניית ICS.
-- `supabase/functions/tick`: הסנכרון וההתראות.
-- `supabase/functions/feed`: היומן המאוחד.
-- `src/`: ה-PWA (React).
-- `public/sw.js`: Service Worker לעבודה בלי רשת ולקבלת התראות.
+### 2. ריצה ראשונה
+**Actions → sync → Run workflow**. בסיכום הריצה רואים לכל מקור אם הוא תקין, דולג או נכשל, כמה פריטים נמצאו, ואילו התראות היו נשלחות. אחר כך הסנכרון רץ לבד כל 30 דקות.
 
-## הקמה (פעם אחת)
+הנתונים נשמרים בענף **`data`**: `data/items.json`, ותיקיות ש.ב. תחת `courses/`.
 
-### 1. Supabase
-1. יוצרים פרויקט ב-[supabase.com](https://supabase.com). התוכנית החינמית מספיקה.
-2. מריצים את המיגרציה: מדביקים את `supabase/migrations/20261130000000_init.sql` ב-SQL Editor, או מריצים `supabase db push`.
-3. **Authentication → Email Templates → Magic Link**: מוסיפים לתבנית את הקוד `{{ .Token }}`.
-   באייפון, קישור במייל נפתח בספארי ולא באפליקציה שבמסך הבית, ולכן מתחברים עם קוד.
-4. אחרי שנכנסים בפעם הראשונה: **Authentication → Sign In / Providers**, מכבים את "Allow new users to sign up".
-
-### 2. מפתחות להתראות (VAPID)
+### 3. התראות (אופציונלי)
 ```bash
 npx web-push generate-vapid-keys
 ```
+מוסיפים כ-secrets את `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` ו-`VAPID_SUBJECT` (`mailto:` עם האימייל שלך). בלי המפתחות האלה ההתראות רצות במצב יבש: הן מופיעות בסיכום הריצה, אבל לא נשלחות.
 
-### 3. סודות ופריסת הפונקציות
+## פיתוח
 ```bash
-supabase link --project-ref <PROJECT_REF>
-supabase secrets set \
-  VAPID_PUBLIC_KEY=<public> \
-  VAPID_PRIVATE_KEY=<private> \
-  VAPID_SUBJECT=mailto:<האימייל שלך> \
-  TICK_SECRET=$(openssl rand -hex 24) \
-  APP_URL=https://<כתובת האתר>/
-supabase functions deploy tick
-supabase functions deploy feed
-```
-(`supabase/config.toml` מגדיר ששתי הפונקציות בודקות את ההרשאה בעצמן.)
-
-### 4. הפעלה כל 5 דקות
-ב-SQL Editor, אחרי שמחליפים את שני הערכים:
-```sql
-create extension if not exists pg_cron;
-create extension if not exists pg_net;
-select vault.create_secret('https://<PROJECT_REF>.supabase.co', 'project_url');
-select vault.create_secret('<TICK_SECRET>', 'tick_secret');
-select cron.schedule('runi-tick', '*/5 * * * *', $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/tick',
-    headers := jsonb_build_object(
-      'content-type', 'application/json',
-      'x-tick-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'tick_secret')),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 60000);
-$$);
+npm install
+npm run dev                       # האפליקציה במצב הדגמה: http://localhost:5173
+npm test                          # 24 בדיקות: הליבה וצינור הסנכרון
+DATA_DIR=data-out node sync/run.ts  # סנכרון מקומי (קורא את הקישורים ממשתני סביבה)
 ```
 
-### 5. פרסום האתר
-הריפו פרטי. GitHub Pages מריפו פרטי דורש מנוי בתשלום (GitHub Pro), ויש שתי דרכים:
+**הגדרות** (בתיקייה `config/`):
+- `sources.yml`: המקורות.
+- `routes.yml`: מה קורה בכל סוג אירוע.
+- `settings.yml`: זמני התזכורות.
 
-**א. Cloudflare Pages, Vercel או Netlify (חינם):** מחברים את הריפו. פקודת הבנייה: `npm run build`, תיקיית הפלט: `dist`. מגדירים שם את שלושת משתני `VITE_…` (רשומים בדרך ב, שלב 2).
+## פרסום האפליקציה
+הריפו פרטי, ו-GitHub Pages מריפו פרטי דורש מנוי GitHub Pro. אפשר לפרסם בחינם ב-Cloudflare Pages, ב-Vercel או ב-Netlify: מחברים את הריפו, פקודת הבנייה היא `npm run build`, ותיקיית הפלט היא `dist`.
 
-**ב. GitHub Pages (עם GitHub Pro):**
-1. ב-GitHub: **Settings → Pages → Source: GitHub Actions**.
-2. **Settings → Secrets and variables → Actions → Variables** מוסיפים:
-   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (מ-Project Settings → API), `VITE_VAPID_PUBLIC_KEY`.
-   שלושתם ערכים ציבוריים. הנתונים מוגנים בהתחברות וב-RLS.
-3. כל push ל-`main` מריץ בדיקות, בונה ומפרסם (`.github/workflows/pages.yml`).
+**התקנה:**
+- **אייפון** (iOS 16.4 ומעלה): בספארי ← שיתוף ← "הוספה למסך הבית".
+- **Windows ו-Debian:** ב-Edge או ב-Chrome ← סמל ההתקנה בשורת הכתובת.
 
-> **קישורי הידיעון ו-Moodle לא נכנסים לריפו**, גם כשהוא פרטי. מזינים אותם רק בהגדרות האפליקציה, והם נשמרים בחשבון שלך ב-Supabase.
-
-## שימוש
-
-### התקנה
-- **אייפון** (iOS 16.4 ומעלה): פותחים את האתר בספארי ← שיתוף ← "הוספה למסך הבית" ← פותחים מהאייקון ← הגדרות ← "הפעלת התראות".
-- **Windows**: פותחים ב-Edge או ב-Chrome ← סמל ההתקנה בשורת הכתובת ← הגדרות ← "הפעלת התראות".
-
-כל מכשיר שבו מפעילים התראות מקבל את אותן תזכורות.
-
-### חיבור מקורות (הגדרות ← מקורות ← הוספת מקור)
-- **ידיעון**: הקישור שהידיעון נותן לסנכרון המערכת עם יומן Google (`https://yedion.runi.ac.il/yedion/fireflyweb.aspx?prgname=PublicHours&...`).
-  אם הועתק עם `שם@` לפני הכתובת, האפליקציה מנקה את זה לבד.
-- **Moodle**: יומן ← ייצוא יומן ← כל האירועים + "ימים אחרונים ובאים" ← קבלת כתובת יומן.
-
-אם קישור מחזיר משהו שאינו יומן, השגיאה מופיעה ליד המקור בהגדרות.
-
-## אבטחה
-- כל טבלה מוגנת ב-Row Level Security, וכל משתמש רואה רק את הנתונים שלו.
-- הקישורים האישיים (ידיעון, Moodle) נשמרים רק במסד הנתונים, לא בקוד.
-- קישור היומן המאוחד מכיל טוקן אקראי של 48 תווים. מי שמחזיק בו רואה את המערכת.
-- אם קישור דלף (למשל הודבק בצ'אט), כדאי לחדש אותו בידיעון ולעדכן בהגדרות.
-
-## המשך
-- **שלב 2, Moodle API**: טוקן מ"מפתחות אבטחה" כדי לדעת אם מטלה כבר הוגשה (ואז לא להזכיר), וגם ציונים והודעות.
-- **שלב 3, Piazza**: הודעות מרצים ותשובות לשאלות שלך. ל-Piazza אין API רשמי, ולכן זה ייעשה דרך ממשק לא רשמי או דרך המיילים.
+## ענפים
+- **`main`**: הגרסה החינמית.
+- **`data`**: הנתונים. נכתב על ידי הסנכרון.
+- **`option/*`**: אפשרויות שנבדקות, למשל `option/supabase`. הפירוט ב-[ARCHITECTURE.md](ARCHITECTURE.md#ענפי-אפשרויות).

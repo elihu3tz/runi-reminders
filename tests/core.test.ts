@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { expandEvents, parseIcs, zonedToUtc } from '../supabase/functions/_shared/core/ics.ts';
-import { classify, toItems, type NormalizedItem } from '../supabase/functions/_shared/core/classify.ts';
-import { diffItems } from '../supabase/functions/_shared/core/diff.ts';
-import { changeMessages, dailyDigest, DEFAULT_SETTINGS, dueReminders, type ReminderItem } from '../supabase/functions/_shared/core/reminders.ts';
-import { buildIcs, foldLine } from '../supabase/functions/_shared/core/feed.ts';
-import { formatLead } from '../supabase/functions/_shared/core/format.ts';
+import { expandEvents, parseIcs, zonedToUtc } from '../core/ics.ts';
+import { classify, toItems, type NormalizedItem } from '../core/classify.ts';
+import { diffItems } from '../core/diff.ts';
+import { changeMessages, dailyDigest, DEFAULT_SETTINGS, dueReminders, type ReminderItem } from '../core/reminders.ts';
+import { buildIcs, foldLine } from '../core/feed.ts';
+import { formatLead } from '../core/format.ts';
 
 const TZ = 'Asia/Jerusalem';
 

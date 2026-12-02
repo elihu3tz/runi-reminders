@@ -1,0 +1,77 @@
+# The backend: pulls every source, stores the results in the `data` branch,
+# routes changes (config/routes.yml) and sends reminders.
+#
+# Secrets (Settings -> Secrets and variables -> Actions -> Secrets), all optional;
+# a source without its secret is skipped and shown in the run summary:
+#   YEDION_ICS_URL, MOODLE_ICS_URL                 - calendar links
+#   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT - Web Push (without them: dry run)
+#   APP_URL                                        - where a notification tap opens
+name: sync
+
+on:
+  schedule:
+    # Every 30 minutes keeps a private repo inside the free 2000 minutes a month.
+    # GitHub may start scheduled runs late; reminders allow for that.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" data >/dev/null; then
+            git clone --quiet --depth 1 --branch data "$remote" data-out
+          else
+            echo "First run: creating the data branch"
+            git init --quiet -b data data-out
+            git -C data-out remote add origin "$remote"
+          fi
+          git -C data-out config user.name "runi-sync"
+          git -C data-out config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --omit=dev --ignore-scripts
+
+      - name: Sync
+        env:
+          DATA_DIR: data-out
+          YEDION_ICS_URL: ${{ secrets.YEDION_ICS_URL }}
+          MOODLE_ICS_URL: ${{ secrets.MOODLE_ICS_URL }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: node sync/run.ts
+
+      - name: Commit data changes
+        if: always()
+        run: |
+          set -euo pipefail
+          cd data-out
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit --quiet -m "sync: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push --quiet origin HEAD:data
+          fi

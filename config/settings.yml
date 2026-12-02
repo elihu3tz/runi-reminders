@@ -1,0 +1,7 @@
+# Reminder timing (minutes before). The app's settings screen will edit this file later.
+deadlineLeads: [4320, 1440, 180]   # 3 days, 1 day, 3 hours
+examLeads: [10080, 1440]           # a week, 1 day
+classLeads: []
+digestTime: "08:00"
+timezone: Asia/Jerusalem
+notifyChanges: true

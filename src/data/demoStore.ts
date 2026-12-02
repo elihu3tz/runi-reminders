@@ -1,7 +1,7 @@
 // Demo mode: sample data kept in this browser, so the app can be tried before
-// Supabase is connected. Nothing leaves the device.
-import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/core/reminders.ts';
-import { DEFAULT_TZ, wallClock, zonedToUtc } from '../../supabase/functions/_shared/core/ics.ts';
+// the GitHub data store is connected. Nothing leaves the device.
+import { DEFAULT_SETTINGS } from '../../core/reminders.ts';
+import { DEFAULT_TZ, wallClock, zonedToUtc } from '../../core/ics.ts';
 import type { ChangeEntry, Item, ItemKind, ReminderSettings, Source, Store } from './types.ts';
 
 const KEY = 'runi-demo-v1';

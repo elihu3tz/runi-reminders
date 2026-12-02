@@ -1,0 +1,16 @@
+# What happens for each kind of event. Channels:
+#   push      - notification on every device where notifications are on
+#   calendar  - event in Google Calendar with its own alarm (planned, stage 2)
+#   folder    - a homework folder in the data branch: courses/<course>/<assignment>/
+#   issue     - a GitHub issue to tick off (planned)
+#   log       - only the run summary
+homework_new:     [folder, push, calendar]   # new assignment from Moodle
+exam_new:         [push, calendar]
+deadline_changed: [push, calendar]           # a due date moved
+class_changed:    [push, calendar]           # cancelled class, new room or time
+reminder:         [push]                     # "due in 3 hours"
+digest:           [push]                     # morning summary
+grade:            [push]                     # from Moodle API (stage 1)
+announcement:     [push]                     # course announcements (stage 1)
+piazza_staff:     [push]                     # Piazza posts by staff (stage 3)
+piazza_post:      [log]

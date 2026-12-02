@@ -1,6 +1,6 @@
-import type { ItemKind, SourceKind } from '../../supabase/functions/_shared/core/classify.ts';
-import type { ReminderItem, ReminderSettings } from '../../supabase/functions/_shared/core/reminders.ts';
-import type { ChangeType } from '../../supabase/functions/_shared/core/diff.ts';
+import type { ItemKind, SourceKind } from '../../core/classify.ts';
+import type { ReminderItem, ReminderSettings } from '../../core/reminders.ts';
+import type { ChangeType } from '../../core/diff.ts';
 
 export type { ItemKind, SourceKind, ReminderSettings, ChangeType };
 

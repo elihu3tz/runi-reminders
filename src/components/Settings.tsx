@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ReminderSettings, Source, SourceKind, Store } from '../data/types.ts';
-import { leadLabel, formatWhen } from '../../supabase/functions/_shared/core/format.ts';
+import { leadLabel, formatWhen } from '../../core/format.ts';
 import { TZ } from '../time.ts';
 import { deviceLabel, disablePush, enablePush, isIos, pushState, testNotification, type PushState } from '../push.ts';
 import { Icon } from './Icon.tsx';
@@ -93,7 +93,7 @@ export function Settings({ store, vapidKey, email, onSignOut, notify, onSync, sy
 
       {store.mode === 'demo' && (
         <div className="note">
-          <strong>מצב הדגמה.</strong> הנתונים כאן לדוגמה ונשמרים רק בדפדפן הזה. אחרי חיבור לשרת (Supabase), יופיעו כאן הנתונים האמיתיים מ-Moodle ומהידיעון. ההוראות נמצאות בקובץ README.
+          <strong>מצב הדגמה.</strong> הנתונים כאן לדוגמה ונשמרים רק בדפדפן הזה. בשלב הבא האפליקציה תקרא את הנתונים האמיתיים שהסנכרון ב-GitHub שומר (ידיעון, Moodle). ההוראות ב-README.
         </div>
       )}
 

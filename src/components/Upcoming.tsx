@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEntry, Item, ItemKind } from '../data/types.ts';
 import type { AppActions } from '../App.tsx';
-import { formatWhen } from '../../supabase/functions/_shared/core/format.ts';
+import { formatWhen } from '../../core/format.ts';
 import { DAY, TZ, dayKey, dayTitle, startOfDay } from '../time.ts';
 import { ItemCard } from './ItemCard.tsx';
 import { Icon } from './Icon.tsx';

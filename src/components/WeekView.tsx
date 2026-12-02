@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Item } from '../data/types.ts';
-import { KIND_LABEL, formatTime } from '../../supabase/functions/_shared/core/format.ts';
+import { KIND_LABEL, formatTime } from '../../core/format.ts';
 import { TZ, addDays, dayKey, dayNum, shortDay, startOfWeek } from '../time.ts';
 import { Icon } from './Icon.tsx';
 
