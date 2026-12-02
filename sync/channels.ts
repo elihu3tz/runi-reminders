@@ -7,20 +7,8 @@ import { PATHS } from './store.ts';
 
 export type Channel = 'push' | 'calendar' | 'folder' | 'issue' | 'log';
 
-/** Safe for folder names on Windows, macOS and Linux; keeps Hebrew. */
-export function slug(s: string): string {
-  return (
-    s
-      .replace(/[\\/:*?"<>|#%{}^~[\]`]/g, ' ')
-      .replace(/\s+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 80) || 'ללא-שם'
-  );
-}
-
-export function homeworkPath(item: Pick<StoredItem, 'course' | 'title'>): string {
-  return `courses/${slug(item.course || 'כללי')}/${slug(item.title)}`;
-}
+export { homeworkPath, slug } from '../core/schema.ts';
+import { homeworkPath } from '../core/schema.ts';
 
 /** Creates courses/<course>/<assignment>/README.md once. Never overwrites: the student's work lives there. */
 export async function writeHomeworkFolder(store: DataStore, item: StoredItem, tz: string, now: Date): Promise<string | null> {

@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { runSync, routeFor, type SyncConfig } from '../sync/sync.ts';
 import { DEFAULT_SETTINGS } from '../core/reminders.ts';
 import { slug } from '../sync/channels.ts';
+import { DATA_FILES, validate, type ItemsFile } from '../core/schema.ts';
+import { sampleData } from '../core/sample.ts';
+import type { Connector } from '../connectors/types.ts';
 
 const yedion = (room: string) => `BEGIN:VCALENDAR
 BEGIN:VEVENT
@@ -142,7 +145,9 @@ describe('sync pipeline', () => {
     const stored = JSON.parse(await readFile(join(dir, 'data/items.json'), 'utf8'));
     expect(stored.items.some((i: { sourceId: string }) => i.sourceId === 'yedion')).toBe(true);
     expect(stored.items.some((i: { sourceId: string }) => i.sourceId === 'moodle')).toBe(true);
-    expect(await readdir(dir)).toEqual(['data']); // no homework folders on a failed run
+    // HW3 got its folder on the first (good) run; the failed run added nothing.
+    expect((await readdir(dir)).sort()).toEqual(['courses', 'data']);
+    expect(await readdir(join(dir, 'courses', slug('למידת מכונה')))).toEqual([slug('תרגיל בית 3')]);
   });
 
   it('rejects a link that does not return a calendar', async () => {
@@ -167,5 +172,97 @@ describe('sync pipeline', () => {
 
   it('makes folder names safe on every OS', () => {
     expect(slug('תרגיל 3: חלק א/ב?')).toBe('תרגיל-3-חלק-א-ב');
+  });
+});
+
+
+describe('data contract v1', () => {
+  it('sample data matches the contract', () => {
+    const d = sampleData(new Date('2026-12-02T08:00:00Z'));
+    for (const [file, data] of [
+      ['items', d.items],
+      ['courses', d.courses],
+      ['updates', d.updates],
+      ['sources', d.sources],
+      ['changes', d.changes],
+      ['userState', d.userState],
+    ] as const) expect(validate(file, data), file).toEqual([]);
+    // Every item's course exists, and folders follow the sync's naming.
+    const ids = new Set(d.courses.courses.map((c) => c.id));
+    expect(d.items.items.filter((i) => i.courseId && !ids.has(i.courseId))).toEqual([]);
+    expect(d.items.items.find((i) => i.title === 'תרגיל בית 3')?.folder).toBe(`courses/${slug('למידת מכונה')}/${slug('תרגיל בית 3')}`);
+  });
+
+  it('flags bad or too-new data instead of crashing', () => {
+    expect(validate('items', { schemaVersion: 99, items: [] })[0]).toContain('newer');
+    expect(validate('items', { schemaVersion: 1, items: [{ uid: 'x', kind: 'party', title: 't', startsAt: 'never' }] })).toEqual([
+      'items[0]: kind "party"',
+      'items[0]: startsAt',
+    ]);
+    expect(validate('userState', { schemaVersion: 1, items: {}, courses: [] })).toEqual(['userState: "courses" should be an object', 'userState: "seen" should be an object']);
+  });
+
+  it('sync writes contract files with courses, updates and user choices applied', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'runi-'));
+    const now = new Date('2026-11-30T12:00:00Z');
+    let announce = false;
+    const fakeApi: Connector = {
+      kind: 'moodle-api',
+      sourceKind: 'moodle',
+      missing: () => null,
+      pull: async () => ({
+        items: [],
+        updates: [
+          { uid: 'g1', type: 'grade', title: 'תרגיל בית 1', course: 'למידת מכונה', at: '2026-11-30T10:00:00Z', grade: { value: 92, max: 100 } },
+          ...(announce
+            ? [
+                { uid: 'a1', type: 'announcement' as const, title: 'השיעור בוטל', course: 'אלגוריתמים', at: '2026-11-30T12:30:00Z' },
+                { uid: 'a2', type: 'announcement' as const, title: 'שעות קבלה הוזזו', course: 'למידת מכונה', at: '2026-11-30T12:40:00Z' },
+              ]
+            : []),
+        ],
+      }),
+    };
+    const cfg: SyncConfig = {
+      ...config,
+      sources: [...config.sources.slice(0, 2), { id: 'moodle-api', kind: 'moodle-api', label: 'API' }],
+      routes: { ...config.routes, grade: ['push'], announcement: ['push'] },
+    };
+    const feeds = fetcher({ [env.YEDION_ICS_URL]: yedion('C.110'), [env.MOODLE_ICS_URL]: moodle(true) });
+    const first = await runSync({ dataDir: dir, config: cfg, env, now, fetchText: feeds, connectors: { 'moodle-api': fakeApi } });
+    expect(first.pending.some((m) => m.title.startsWith('ציון'))).toBe(false); // first pull: recorded, not announced
+
+    for (const f of ['items', 'courses', 'updates', 'sources', 'changes'] as const) {
+      const data = JSON.parse(await readFile(join(dir, DATA_FILES[f]), 'utf8'));
+      expect(validate(f, data), f).toEqual([]);
+    }
+    const courses = JSON.parse(await readFile(join(dir, DATA_FILES.courses), 'utf8')).courses;
+    expect(courses.map((c: { name: string }) => c.name)).toEqual(['למידת מכונה']);
+    const items = (JSON.parse(await readFile(join(dir, DATA_FILES.items), 'utf8')) as ItemsFile).items;
+    const hw4 = items.find((i) => i.title === 'תרגיל בית 4')!;
+    expect(hw4.courseId).toBe(courses[0].id);
+    expect(hw4.folder).toBe(`courses/${slug('למידת מכונה')}/${slug('תרגיל בית 4')}`);
+
+    // The student mutes "algorithms" and asks for a reminder 2 days before HW4.
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(
+      join(dir, DATA_FILES.userState),
+      JSON.stringify({ schemaVersion: 1, items: { [hw4.uid]: { leads: [2880] } }, courses: { 'אלגוריתמים': { muted: true } }, seen: {} }),
+    );
+    announce = true;
+    const r = await runSync({
+      dataDir: dir,
+      config: cfg,
+      env,
+      now: new Date('2026-12-08T22:05:00Z'), // 2 days before HW4 (due 10.12 23:59 Israel time)
+      fetchText: feeds,
+      connectors: { 'moodle-api': fakeApi },
+    });
+    const titles = r.pending.map((m) => m.title);
+    expect(titles).toContain('הגשה בעוד יומיים'); // the custom lead time
+    expect(r.pending.some((m) => m.body.includes('השיעור בוטל'))).toBe(false); // muted course
+    // An announcement in a course that is not muted does go out.
+    expect(titles).toContain('הודעה · למידת מכונה');
+    expect(titles.some((t) => t.startsWith('ציון חדש'))).toBe(false); // not new any more
   });
 });

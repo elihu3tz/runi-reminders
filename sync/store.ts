@@ -1,49 +1,20 @@
-// Files in the data branch. Everything is plain JSON so the app, the widget and
-// Colab can read it straight from GitHub. A file is only rewritten when its
-// content changes, so a sync with nothing new makes no commit.
+// Files in the data branch (contract: core/schema.ts). A file is only rewritten
+// when its content changes, so a sync with nothing new makes no commit.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { NormalizedItem } from '../core/classify.ts';
-import type { Change } from '../core/diff.ts';
+import { DATA_FILES } from '../core/schema.ts';
 
-export interface StoredItem extends NormalizedItem {
-  sourceId: string;
-}
+export type {
+  Course,
+  Item as StoredItem,
+  PushSubscriptionRecord,
+  SourceStatus,
+  StoredChange,
+  Update,
+  UserState,
+} from '../core/schema.ts';
 
-export interface SourceStatus {
-  id: string;
-  label: string;
-  kind: string;
-  status: 'ok' | 'skipped' | 'error';
-  message?: string;
-  items: number;
-  /** Last time this source's content changed (not every run, to avoid empty commits). */
-  changedAt?: string;
-}
-
-export interface StoredChange extends Change {
-  id: string;
-  sourceId: string;
-  createdAt: string;
-}
-
-/** Written by the app: things only the student knows. */
-export type UserState = Record<string, { done?: boolean; snoozedUntil?: string | null }>;
-
-export interface PushSubscriptionRecord {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  device?: string;
-}
-
-export const PATHS = {
-  items: 'data/items.json',
-  sources: 'data/sources.json',
-  changes: 'data/changes.json',
-  userState: 'data/user-state.json',
-  sent: 'data/sent.json',
-  subscriptions: 'data/push-subscriptions.json',
-} as const;
+export const PATHS = DATA_FILES;
 
 export class DataStore {
   readonly root: string;

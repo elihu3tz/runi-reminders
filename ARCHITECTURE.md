@@ -34,12 +34,12 @@
 
 | תיקייה | תפקיד | מצב |
 |---|---|---|
-| `core/` | TypeScript נקי בלי תלויות: קריאת ICS (חזרות, שעון קיץ, ביטולים), סיווג, זיהוי שינויים, תזכורות, ייצוא ICS | ✅ נבדק |
+| `core/` | TypeScript נקי בלי תלויות: קריאת ICS (חזרות, שעון קיץ, ביטולים), סיווג, זיהוי שינויים, תזכורות, ייצוא ICS, **חוזה הנתונים** (`schema.ts`) ונתוני דוגמה (`sample.ts`) | ✅ נבדק |
 | `connectors/` | ממשק אחיד (`types.ts`) ומחבר לכל מקור | ✅ ידיעון, Moodle ICS · ⏳ Moodle API, Piazza |
 | `sync/` | הריצה עצמה: `sync.ts` (הלוגיקה), `store.ts` (קבצים), `channels.ts` (ערוצים), `run.ts` (נקודת הכניסה) | ✅ push, folder · ⏳ calendar, issue |
 | `config/` | `sources.yml` (מקורות), `routes.yml` (ניתוב), `settings.yml` (זמני תזכורות) | ✅ |
 | `src/` | ה-PWA (React) | ✅ ממשק · ⏳ חיבור לענף `data` |
-| `tests/` | Vitest: הליבה וכל צינור הסנכרון | ✅ 24 בדיקות |
+| `tests/` | Vitest: הליבה, צינור הסנכרון והחוזה | ✅ 28 בדיקות |
 
 ## ממשק המחברים
 כל מקור מממש את `Connector` (`connectors/types.ts`):
@@ -48,19 +48,29 @@
 
 מחבר רק **קורא**. השמירה, ההשוואה והניתוב קורים ב-`sync/`. כדי להוסיף מקור כותבים מחבר אחד ומוסיפים שורה ב-`config/sources.yml`.
 
-## הנתונים (ענף `data`)
+## הנתונים: חוזה גרסה 1 (ענף `data`)
+החוזה בין הסנכרון (שכותב) לבין כל הלקוחות (שקוראים) מוגדר במקום אחד: **`core/schema.ts`**. הקובץ מגדיר:
+- **טיפוסים** לכל קובץ נתונים.
+- **`validate()`**: בדיקה שלקוח מריץ על כל קובץ שהוא קורא. אם יש בעיה, הלקוח מציג אותה במקום לקרוס.
+- **`SCHEMA_VERSION`**: כל קובץ נושא את מספר הגרסה. לקוח שמקבל גרסה חדשה מזו שהוא מכיר מבקש לעדכן את האפליקציה.
 
 | קובץ | מי כותב | תוכן |
 |---|---|---|
-| `data/items.json` | sync | כל הפריטים, עם `sourceId` |
-| `data/sources.json` | sync | מצב כל מקור: תקין, דולג או שגיאה, והסיבה |
-| `data/changes.json` | sync | שינויים מ-30 הימים האחרונים |
-| `data/sent.json` | sync | אילו התראות כבר נשלחו, כדי לא לשלוח פעמיים |
-| `data/user-state.json` | האפליקציה | "בוצע" ודחיות, לפי `uid` |
+| `data/items.json` | sync | `items[]`: `uid`, `kind` (deadline/exam/class/event), `title`, `startsAt`, `endsAt?`, `allDay`, `location?`, `url?`, `description?`, `sourceId`, `courseId?`, `folder?` |
+| `data/courses.json` | sync | `courses[]`: `id`, `name`, `color` (1–8; הצבעים עצמם מוגדרים בעיצוב, לשני המצבים), `moodleUrl?` |
+| `data/updates.json` | sync | `updates[]`: `id`, `type` (grade/announcement/post/file), `title`, `at`, `courseId?`, `body?`, `url?`, `fromStaff?`, `grade?` (`value`, `max?`). נשמרים 60 יום |
+| `data/sources.json` | sync | `sources[]`: מצב כל מקור (`ok`/`skipped`/`error`), הסיבה, מספר הפריטים ו-`changedAt` |
+| `data/changes.json` | sync | `changes[]`: שינויים מ-30 הימים האחרונים (מה היה ומה עכשיו) |
+| `data/user-state.json` | האפליקציה | `items[uid]`: `done`, `snoozedUntil`, `leads` (זמני תזכורת לפריט), `note`. `courses[id]`: `color`, `muted`. `seen[updateId]` |
 | `data/push-subscriptions.json` | האפליקציה | המכשירים שמקבלים התראות |
-| `courses/<קורס>/<מטלה>/` | sync, ואתה | `README.md` עם פרטי המטלה. הפתרון שלך נשמר באותה תיקייה, וה-sync לעולם לא דורס קובץ קיים |
+| `data/sent.json` | sync (פנימי) | אילו התראות כבר נשלחו, כדי לא לשלוח פעמיים |
+| `courses/<קורס>/<מטלה>/` | sync, ואתה | `README.md` עם פרטי המטלה. נוצר לכל מטלה עתידית מ-Moodle. הפתרון שלך נשמר באותה תיקייה, וה-sync לעולם לא דורס קובץ קיים |
 
-קובץ נכתב רק כשהתוכן שלו משתנה, ולכן סנכרון בלי חדשות לא יוצר commit.
+**התנהגויות שהחוזה מבטיח:**
+- **אין commit בלי חדשות:** קובץ נכתב רק כשהתוכן שלו משתנה.
+- **סנכרון ראשון של מקור** רק רושם את מה שמצא. שינויים, ציונים והודעות מקבלים התראה רק מהסנכרון השני ואילך, כדי שלא תגיע הצפה של "חדש".
+- **קורס מושתק** (`muted`) לא שולח התראות: לא שינויים, לא עדכונים ולא תזכורות.
+- **נתוני דוגמה** באותו מבנה בדיוק: `core/sample.ts`. האפליקציה משתמשת בהם במצב הדגמה, והבדיקות בודקות שהם עוברים את `validate()`. כדי לכתוב אותם לתיקייה: `node scripts/write-sample.ts <dir>`.
 
 ## ניתוב (`config/routes.yml`)
 כל שינוי מסווג לאירוע, וכל אירוע הולך לערוצים שהוגדרו לו:
@@ -73,6 +83,7 @@
 | `class_changed` | שיעור בוטל, או שהחדר או השעה השתנו | push · calendar |
 | `reminder` / `digest` | לפני מועד / סיכום בוקר | push |
 | `grade` · `announcement` · `piazza_staff` | יגיעו עם Moodle API ועם Piazza | push |
+| `piazza_post` · `file_new` | פוסט רגיל ב-Piazza, קובץ חדש בקורס | log |
 
 בלי מפתחות VAPID או בלי מכשיר רשום, `push` רץ **במצב יבש**: ההודעות מופיעות בסיכום הריצה, ושום דבר לא נרשם כ"נשלח".
 

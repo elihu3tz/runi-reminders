@@ -258,6 +258,13 @@ describe('reminders', () => {
     expect(msgs[0].keys).toEqual(['s:hw3:2026-12-03T08:00:00.000Z']);
   });
 
+  it('uses per-item lead times when set', () => {
+    const custom: ReminderItem = { ...deadline, leads: [60] };
+    expect(dueReminders([custom], s, D('2026-12-02T22:05:00Z'), new Set())).toHaveLength(0); // default 24h is replaced
+    const m = dueReminders([custom], s, D('2026-12-03T20:59:30Z'), new Set());
+    expect(m[0].title).toBe('הגשה בעוד שעה');
+  });
+
   it('builds the morning digest once a day', () => {
     const items: ReminderItem[] = [
       { ...item({ uid: 'c1', startsAt: '2026-12-01T08:00:00.000Z' }), id: 'c1', done: false },

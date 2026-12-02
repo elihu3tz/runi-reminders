@@ -14,3 +14,4 @@ grade:            [push]                     # from Moodle API (stage 1)
 announcement:     [push]                     # course announcements (stage 1)
 piazza_staff:     [push]                     # Piazza posts by staff (stage 3)
 piazza_post:      [log]
+file_new:         [log]                      # new course file (stage 1)

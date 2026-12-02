@@ -25,6 +25,8 @@ export interface ReminderItem extends NormalizedItem {
   id: string;
   done: boolean;
   snoozedUntil?: string | null;
+  /** Custom lead times (minutes) for this item; replaces the defaults for its kind. */
+  leads?: number[];
 }
 
 export interface PushMessage {
@@ -86,7 +88,7 @@ export function dueReminders(
       }
     }
 
-    const due = leadsFor(i.kind, s)
+    const due = (i.leads ?? leadsFor(i.kind, s))
       .filter((lead) => {
         const fireAt = start - lead * MIN;
         return t >= fireAt && t - fireAt <= graceMin * MIN;

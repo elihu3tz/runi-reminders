@@ -1,142 +1,96 @@
-// Demo mode: sample data kept in this browser, so the app can be tried before
-// the GitHub data store is connected. Nothing leaves the device.
+// Demo mode: the same contract-shaped sample data the tests use (core/sample.ts),
+// kept in this browser. Nothing leaves the device.
 import { DEFAULT_SETTINGS } from '../../core/reminders.ts';
-import { DEFAULT_TZ, wallClock, zonedToUtc } from '../../core/ics.ts';
-import type { ChangeEntry, Item, ItemKind, ReminderSettings, Source, Store } from './types.ts';
+import { sampleData, type SampleData } from '../../core/sample.ts';
+import type { Course, SourceStatus } from '../../core/schema.ts';
+import type { ChangeEntry, Item, ReminderSettings, Source, Store, UpdateEntry } from './types.ts';
 
-const KEY = 'runi-demo-v1';
+const KEY = 'runi-demo-v2';
 
 interface DemoState {
-  items: Item[];
-  sources: Source[];
+  data: SampleData;
+  manual: Item[];
   settings: ReminderSettings;
-  changes: ChangeEntry[];
+  seededOn: string;
 }
 
-function at(dayOffset: number, hhmm: string): string {
-  const w = wallClock(new Date(), DEFAULT_TZ);
-  const [h, m] = hhmm.split(':').map(Number);
-  const d = new Date(Date.UTC(w.year, w.month - 1, w.day + dayOffset));
-  return zonedToUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), h, m, 0, DEFAULT_TZ).toISOString();
-}
-
-const WEEKLY: { day: number; start: string; end: string; title: string; course: string; location: string }[] = [
-  { day: 0, start: '10:00', end: '12:00', title: 'למידת מכונה: הרצאה', course: 'למידת מכונה', location: 'C.110' },
-  { day: 1, start: '12:00', end: '14:00', title: 'סטטיסטיקה מתקדמת: הרצאה', course: 'סטטיסטיקה מתקדמת', location: 'L.101' },
-  { day: 2, start: '14:00', end: '15:00', title: 'למידת מכונה: תרגול', course: 'למידת מכונה', location: 'C.214' },
-  { day: 2, start: '16:00', end: '19:00', title: 'עיבוד שפה טבעית: הרצאה', course: 'עיבוד שפה טבעית', location: 'C.214' },
-  { day: 3, start: '09:00', end: '11:00', title: 'אלגוריתמים: הרצאה', course: 'אלגוריתמים', location: 'A.302' },
-];
-
-function seed(): DemoState {
-  const items: Item[] = [];
-  const add = (kind: ItemKind, title: string, course: string, startsAt: string, extra: Partial<Item> = {}) =>
-    items.push({ id: crypto.randomUUID(), uid: `demo:${items.length}`, sourceId: 'demo', kind, title, course, startsAt, allDay: false, done: false, ...extra });
-
-  const todayDow = wallClock(new Date(), DEFAULT_TZ).weekday;
-  let cancelled: { title: string; course: string; startsAt: string } | null = null;
-  for (let off = -1; off <= 21; off++) {
-    const dow = (todayDow + off + 7 * 4) % 7;
-    for (const c of WEEKLY.filter((x) => x.day === dow)) {
-      const startsAt = at(off, c.start);
-      if (!cancelled && c.day === 3 && off > 0) {
-        cancelled = { title: c.title, course: c.course, startsAt };
-        continue; // this one was cancelled
-      }
-      add('class', c.title, c.course, startsAt, { endsAt: at(off, c.end), location: c.location });
-    }
-  }
-  add('deadline', 'תרגיל בית 3', 'למידת מכונה', at(1, '23:59'), { url: 'https://moodle.runi.ac.il/' });
-  add('deadline', 'תרגיל 5', 'סטטיסטיקה מתקדמת', at(2, '12:00'));
-  add('deadline', 'פרויקט אמצע: הצעת פרויקט', 'עיבוד שפה טבעית', at(6, '23:59'));
-  add('deadline', 'תרגיל בית 2', 'למידת מכונה', at(0, '08:00'), { done: true });
-  add('exam', 'בוחן אמצע', 'סטטיסטיקה מתקדמת', at(9, '09:00'), { location: 'אולם 1' });
-  add('event', 'חנוכה: אין לימודים', '', at(16, '00:00'), { allDay: true, course: undefined });
-
-  const now = new Date().toISOString();
-  const changes: ChangeEntry[] = [
-    {
-      id: 'c1',
-      type: 'location_changed',
-      kind: 'class',
-      title: 'סטטיסטיקה מתקדמת: הרצאה',
-      before: { startsAt: at(1, '12:00'), location: 'C.110' },
-      after: { startsAt: at(1, '12:00'), location: 'L.101' },
-      createdAt: now,
-    },
-  ];
-  if (cancelled) changes.push({ id: 'c2', type: 'removed', kind: 'class', title: cancelled.title, before: { startsAt: cancelled.startsAt }, createdAt: now });
-
-  return {
-    items: items.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
-    sources: [
-      { id: 'demo-y', kind: 'yedion', label: 'ידיעון: מערכת שעות', url: 'https://yedion.runi.ac.il/…', enabled: true, lastSyncedAt: now, lastError: null },
-      { id: 'demo-m', kind: 'moodle', label: 'Moodle: הגשות', url: 'https://moodle.runi.ac.il/…', enabled: true, lastSyncedAt: now, lastError: null },
-    ],
-    settings: DEFAULT_SETTINGS,
-    changes,
-  };
+function fresh(): DemoState {
+  return { data: sampleData(), manual: [], settings: DEFAULT_SETTINGS, seededOn: new Date().toDateString() };
 }
 
 function load(): DemoState {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const s = JSON.parse(raw) as DemoState & { seededOn?: string };
-      // Re-seed daily so the sample dates stay around "now".
+      const s = JSON.parse(raw) as DemoState;
+      // Re-seed daily so the sample dates stay around "now"; keep the student's own state.
       if (s.seededOn === new Date().toDateString()) return s;
+      const next = fresh();
+      next.settings = s.settings;
+      next.data.userState = { ...next.data.userState, courses: s.data.userState.courses };
+      return next;
     }
   } catch {
-    /* storage unavailable: fall through to fresh data */
+    /* storage unavailable */
   }
-  return seed();
+  return fresh();
 }
 
 export function createDemoStore(): Store {
   const state = load();
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...state, seededOn: new Date().toDateString() }));
+      localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
       /* ignore */
     }
   };
-  const pause = () => new Promise((r) => setTimeout(r, 250));
+  const us = () => state.data.userState;
+  const itemState = (uid: string) => (us().items[uid] ??= {});
+  const toApp = (i: SampleData['items']['items'][number]): Item => {
+    const st = us().items[i.uid] ?? {};
+    return { ...i, id: i.uid, done: Boolean(st.done), snoozedUntil: st.snoozedUntil ?? null, leads: st.leads };
+  };
+  const all = () => [...state.data.items.items.map(toApp), ...state.manual].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const sourceAsLegacy = (s: SourceStatus): Source => ({
+    id: s.id,
+    kind: s.kind === 'yedion' ? 'yedion' : s.kind.startsWith('moodle') ? 'moodle' : 'other',
+    label: s.label,
+    url: '',
+    enabled: s.status !== 'skipped',
+    lastSyncedAt: s.changedAt ?? null,
+    lastError: s.status === 'ok' ? null : (s.message ?? null),
+  });
 
   return {
     mode: 'demo',
     async listItems(fromIso, toIso) {
-      return state.items.filter((i) => i.startsAt >= fromIso && i.startsAt <= toIso).map((i) => ({ ...i }));
+      return all().filter((i) => i.startsAt >= fromIso && i.startsAt <= toIso);
     },
     async updateItem(id, patch) {
-      const i = state.items.find((x) => x.id === id);
-      if (i) Object.assign(i, patch);
+      const manual = state.manual.find((m) => m.id === id);
+      if (manual) Object.assign(manual, patch);
+      else Object.assign(itemState(id), patch);
       save();
     },
     async addItem(n) {
-      state.items.push({ id: crypto.randomUUID(), uid: `manual:${Date.now()}`, sourceId: null, done: false, ...n });
-      state.items.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      const uid = `manual:${Date.now()}`;
+      state.manual.push({ id: uid, uid, sourceId: null, done: false, ...n });
       save();
     },
     async deleteItem(id) {
-      state.items = state.items.filter((i) => i.id !== id);
+      state.manual = state.manual.filter((i) => i.id !== id);
       save();
     },
     async listSources() {
-      return state.sources.map((s) => ({ ...s }));
+      return state.data.sources.sources.map(sourceAsLegacy);
     },
-    async addSource(s) {
-      state.sources.push({ id: crypto.randomUUID(), enabled: true, lastSyncedAt: null, lastError: 'במצב הדגמה אין סנכרון אמיתי', ...s });
-      save();
+    async addSource() {
+      throw new Error('במצב הדגמה אין מקורות אמיתיים. מקורות מוגדרים כ-secrets ב-GitHub.');
     },
-    async deleteSource(id) {
-      state.sources = state.sources.filter((s) => s.id !== id);
-      save();
-    },
+    async deleteSource() {},
     async syncNow() {
-      await pause();
-      for (const s of state.sources) if (!s.lastError) s.lastSyncedAt = new Date().toISOString();
-      save();
+      await new Promise((r) => setTimeout(r, 250));
       return 'מצב הדגמה: הנתונים לדוגמה';
     },
     async getSettings() {
@@ -146,13 +100,37 @@ export function createDemoStore(): Store {
       state.settings = s;
       save();
     },
-    async recentChanges() {
-      return state.changes;
+    async recentChanges(): Promise<ChangeEntry[]> {
+      return [...state.data.changes.changes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
     async feedUrl() {
       return null;
     },
     async savePushSubscription() {},
     async removePushSubscription() {},
+
+    async listCourses(): Promise<Course[]> {
+      return state.data.courses.courses.map((c) => ({ ...c, color: us().courses[c.id]?.color ?? c.color }));
+    },
+    async listUpdates(): Promise<UpdateEntry[]> {
+      return state.data.updates.updates.map((u) => ({ ...u, seen: Boolean(us().seen[u.id]) }));
+    },
+    async listSourceStatus() {
+      return state.data.sources.sources;
+    },
+    async setItemLeads(id, leads) {
+      if (leads) itemState(id).leads = leads;
+      else delete itemState(id).leads;
+      save();
+    },
+    async setCourse(id, patch) {
+      us().courses[id] = { ...us().courses[id], ...patch };
+      save();
+    },
+    async markSeen(ids) {
+      const t = new Date().toISOString();
+      for (const id of ids) us().seen[id] = t;
+      save();
+    },
   };
 }

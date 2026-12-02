@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "core", "connectors", "sync", "tests", "vite.config.ts"]
+  "include": ["src", "core", "connectors", "sync", "scripts", "tests", "vite.config.ts"]
 }

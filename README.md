@@ -36,7 +36,7 @@ npx web-push generate-vapid-keys
 ```bash
 npm install
 npm run dev                       # האפליקציה במצב הדגמה: http://localhost:5173
-npm test                          # 24 בדיקות: הליבה וצינור הסנכרון
+npm test                          # 28 בדיקות: הליבה, הסנכרון וחוזה הנתונים
 DATA_DIR=data-out node sync/run.ts  # סנכרון מקומי (קורא את הקישורים ממשתני סביבה)
 ```
 
