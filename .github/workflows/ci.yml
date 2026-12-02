@@ -1,15 +1,18 @@
-# Tests, builds and publishes the app.
-# One-time setup: Settings -> Pages -> Source: "GitHub Actions", and
-# Settings -> Secrets and variables -> Actions -> Variables:
-#   VITE_VAPID_PUBLIC_KEY (public value).
-# Note: GitHub Pages for a private repository needs a paid GitHub plan; see README for free hosts.
-name: Deploy to GitHub Pages
+# Tests and builds every push to main. The GitHub Pages deploy only runs when
+# started by hand (Actions -> ci -> Run workflow, deploy = true): Pages from a
+# private repository needs a paid GitHub plan. See README for free hosting.
+name: ci
 
 on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to GitHub Pages (needs Pages enabled)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,7 +20,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,11 +37,13 @@ jobs:
       - run: npm run build
         env:
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
-      - uses: actions/upload-pages-artifact@v3
+      - if: inputs.deploy
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    if: inputs.deploy
     needs: build
     runs-on: ubuntu-latest
     environment:
