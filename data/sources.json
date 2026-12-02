@@ -1,0 +1,34 @@
+[
+  {
+    "id": "yedion",
+    "label": "ידיעון · מערכת שעות",
+    "kind": "yedion",
+    "items": 0,
+    "status": "skipped",
+    "message": "ה-secret YEDION_ICS_URL לא הוגדר ב-GitHub"
+  },
+  {
+    "id": "moodle",
+    "label": "Moodle · הגשות",
+    "kind": "moodle-ics",
+    "items": 0,
+    "status": "skipped",
+    "message": "ה-secret MOODLE_ICS_URL לא הוגדר ב-GitHub"
+  },
+  {
+    "id": "moodle-api",
+    "label": "Moodle · API",
+    "kind": "moodle-api",
+    "items": 0,
+    "status": "skipped",
+    "message": "כבוי בהגדרות"
+  },
+  {
+    "id": "piazza",
+    "label": "Piazza",
+    "kind": "piazza",
+    "items": 0,
+    "status": "skipped",
+    "message": "כבוי בהגדרות"
+  }
+]
