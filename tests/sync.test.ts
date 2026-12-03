@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync, routeFor, type SyncConfig } from '../sync/sync.ts';
@@ -177,6 +177,34 @@ describe('sync pipeline', () => {
 
 
 describe('data contract v1', () => {
+  it('migrates legacy sync data and respects legacy item state', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'runi-'));
+    const feeds = fetcher({ [env.YEDION_ICS_URL]: yedion('C.110'), [env.MOODLE_ICS_URL]: moodle(false) });
+    const options = { dataDir: dir, config, env, fetchText: feeds };
+    const first = await runSync({ ...options, now: new Date('2026-11-30T12:00:00Z') });
+    const items = (JSON.parse(await readFile(join(dir, DATA_FILES.items), 'utf8')) as ItemsFile).items;
+    const homework = items.find((i) => i.sourceId === 'moodle')!;
+    const legacyChanges = [{ id: 'old', sourceId: 'moodle', uid: homework.uid, title: homework.title, kind: 'deadline', type: 'added', createdAt: '2026-11-30T12:00:00Z' }];
+    await writeFile(join(dir, DATA_FILES.items), JSON.stringify({ items }));
+    await writeFile(join(dir, DATA_FILES.sources), JSON.stringify(first.sources));
+    await writeFile(join(dir, DATA_FILES.changes), JSON.stringify(legacyChanges));
+    await writeFile(join(dir, DATA_FILES.userState), JSON.stringify({ [homework.uid]: { done: true } }));
+
+    const report = await runSync({ ...options, now: new Date('2026-12-03T18:59:00Z') });
+    expect(report.changes).toEqual([]);
+    expect(report.sources[0].changedAt).toBe(first.sources[0].changedAt);
+    expect(report.pending.map((m) => m.title)).not.toContain('הגשה בעוד 3 שעות');
+    expect(JSON.parse(await readFile(join(dir, DATA_FILES.changes), 'utf8')).changes).toEqual(legacyChanges);
+    expect(JSON.parse(await readFile(join(dir, DATA_FILES.userState), 'utf8'))).toEqual({ [homework.uid]: { done: true } });
+    for (const f of ['items', 'courses', 'updates', 'sources', 'changes'] as const) {
+      expect(validate(f, JSON.parse(await readFile(join(dir, DATA_FILES[f]), 'utf8'))), f).toEqual([]);
+    }
+
+    const second = await runSync({ ...options, now: new Date('2026-12-03T18:59:00Z') });
+    expect(second.changes).toEqual([]);
+    expect(second.pending.map((m) => m.title)).not.toContain('הגשה בעוד 3 שעות');
+  });
+
   it('sample data matches the contract', () => {
     const d = sampleData(new Date('2026-12-02T08:00:00Z'));
     for (const [file, data] of [
@@ -244,7 +272,6 @@ describe('data contract v1', () => {
     expect(hw4.folder).toBe(`courses/${slug('למידת מכונה')}/${slug('תרגיל בית 4')}`);
 
     // The student mutes "algorithms" and asks for a reminder 2 days before HW4.
-    const { writeFile } = await import('node:fs/promises');
     await writeFile(
       join(dir, DATA_FILES.userState),
       JSON.stringify({ schemaVersion: 1, items: { [hw4.uid]: { leads: [2880] } }, courses: { 'אלגוריתמים': { muted: true } }, seen: {} }),
