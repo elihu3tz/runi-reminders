@@ -143,10 +143,12 @@ export async function runSync(opts: SyncOptions): Promise<SyncReport> {
 
   const prevItems = (await store.read<ItemsFile>(PATHS.items, { schemaVersion: SCHEMA_VERSION, items: [] })).items;
   const prevUpdates = (await store.read<UpdatesFile>(PATHS.updates, { schemaVersion: SCHEMA_VERSION, updates: [] })).updates;
+  const sourceFile = await store.read<SourcesFile | SourceStatus[]>(PATHS.sources, { schemaVersion: SCHEMA_VERSION, sources: [] });
   const prevStatus = new Map(
-    (await store.read<SourcesFile>(PATHS.sources, { schemaVersion: SCHEMA_VERSION, sources: [] })).sources.map((s) => [s.id, s]),
+    (Array.isArray(sourceFile) ? sourceFile : sourceFile.sources ?? []).map((s) => [s.id, s]),
   );
-  const allChanges = (await store.read<ChangesFile>(PATHS.changes, { schemaVersion: SCHEMA_VERSION, changes: [] })).changes;
+  const changesFile = await store.read<ChangesFile | StoredChange[]>(PATHS.changes, { schemaVersion: SCHEMA_VERSION, changes: [] });
+  const allChanges = Array.isArray(changesFile) ? changesFile : changesFile.changes ?? [];
   const project = (i: NormalizedItem): NormalizedItem => ({
     uid: i.uid, kind: i.kind, title: i.title, course: i.course, location: i.location,
     description: i.description, url: i.url, startsAt: i.startsAt, endsAt: i.endsAt, allDay: i.allDay,
