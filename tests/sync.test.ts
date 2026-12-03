@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync, routeFor, type SyncConfig } from '../sync/sync.ts';
@@ -205,6 +205,28 @@ describe('data contract v1', () => {
     const second = await runSync({ ...options, now: new Date('2026-12-03T18:59:00Z') });
     expect(second.changes).toEqual([]);
     expect(second.pending.map((m) => m.title)).not.toContain('הגשה בעוד 3 שעות');
+  });
+
+  it('migrates legacy source and change arrays from the data branch', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'runi-'));
+    await mkdir(join(dir, 'data'));
+    const changedAt = '2026-11-30T12:00:00.000Z';
+    await writeFile(
+      join(dir, DATA_FILES.sources),
+      JSON.stringify([{ id: 'yedion', label: 'ידיעון', kind: 'yedion', status: 'ok', items: 0, changedAt }]),
+    );
+    await writeFile(join(dir, DATA_FILES.changes), '[]');
+
+    const r = await runSync({
+      dataDir: dir,
+      config: { ...config, sources: [config.sources[0]] },
+      env: {},
+      now: new Date('2026-12-01T12:00:00Z'),
+    });
+
+    expect(r.sources[0]).toMatchObject({ status: 'skipped', changedAt });
+    const changes = JSON.parse(await readFile(join(dir, DATA_FILES.changes), 'utf8'));
+    expect(changes).toEqual({ schemaVersion: 1, changes: [] });
   });
 
   it('sample data matches the contract', () => {

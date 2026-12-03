@@ -143,10 +143,12 @@ export async function runSync(opts: SyncOptions): Promise<SyncReport> {
 
   const prevItems = (await store.read<ItemsFile>(PATHS.items, { schemaVersion: SCHEMA_VERSION, items: [] })).items;
   const prevUpdates = (await store.read<UpdatesFile>(PATHS.updates, { schemaVersion: SCHEMA_VERSION, updates: [] })).updates;
-  const sourcesFile = await store.read<SourcesFile | SourceStatus[]>(PATHS.sources, { schemaVersion: SCHEMA_VERSION, sources: [] });
-  const prevStatus = new Map((Array.isArray(sourcesFile) ? sourcesFile : sourcesFile.sources).map((s) => [s.id, s]));
+  const sourceFile = await store.read<SourcesFile | SourceStatus[]>(PATHS.sources, { schemaVersion: SCHEMA_VERSION, sources: [] });
+  const prevStatus = new Map(
+    (Array.isArray(sourceFile) ? sourceFile : sourceFile.sources ?? []).map((s) => [s.id, s]),
+  );
   const changesFile = await store.read<ChangesFile | StoredChange[]>(PATHS.changes, { schemaVersion: SCHEMA_VERSION, changes: [] });
-  const allChanges = Array.isArray(changesFile) ? changesFile : changesFile.changes;
+  const allChanges = Array.isArray(changesFile) ? changesFile : changesFile.changes ?? [];
   const project = (i: NormalizedItem): NormalizedItem => ({
     uid: i.uid, kind: i.kind, title: i.title, course: i.course, location: i.location,
     description: i.description, url: i.url, startsAt: i.startsAt, endsAt: i.endsAt, allDay: i.allDay,
