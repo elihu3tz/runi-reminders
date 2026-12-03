@@ -245,6 +245,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncReport> {
   const userState: UserState = typeof savedUserState.schemaVersion === 'number'
     ? savedUserState as UserState
     : { ...emptyUserState(), items: savedUserState as UserState['items'] };
+  if (typeof savedUserState.schemaVersion !== 'number') await store.write(PATHS.userState, userState);
   const mutedCourse = (cid?: string) => Boolean(cid && userState.courses?.[cid]?.muted);
   const byUid = new Map(items.map((i) => [i.uid, i]));
   const pushQueue: PushMessage[] = [];

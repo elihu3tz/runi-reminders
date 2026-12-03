@@ -195,8 +195,10 @@ describe('data contract v1', () => {
     expect(report.sources[0].changedAt).toBe(first.sources[0].changedAt);
     expect(report.pending.map((m) => m.title)).not.toContain('הגשה בעוד 3 שעות');
     expect(JSON.parse(await readFile(join(dir, DATA_FILES.changes), 'utf8')).changes).toEqual(legacyChanges);
-    expect(JSON.parse(await readFile(join(dir, DATA_FILES.userState), 'utf8'))).toEqual({ [homework.uid]: { done: true } });
-    for (const f of ['items', 'courses', 'updates', 'sources', 'changes'] as const) {
+    expect(JSON.parse(await readFile(join(dir, DATA_FILES.userState), 'utf8'))).toEqual({
+      schemaVersion: 1, items: { [homework.uid]: { done: true } }, courses: {}, seen: {},
+    });
+    for (const f of ['items', 'courses', 'updates', 'sources', 'changes', 'userState'] as const) {
       expect(validate(f, JSON.parse(await readFile(join(dir, DATA_FILES[f]), 'utf8'))), f).toEqual([]);
     }
 
